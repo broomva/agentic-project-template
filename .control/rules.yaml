@@ -1,0 +1,764 @@
+# rules.yaml: the rule registry. Written by `correct.py init` (the `correct` skill).
+#
+# Every rule an agent session in this repository is held to, paired with what enforces it.
+# `correct.py check` replays each proof and control against the real enforcer, through the
+# hook entry the harness would run, and fails on a proof that is allowed, a control that is
+# refused, an enforcer that crashes, or a registration that is missing.
+#
+# THE LADDER. A rule belongs at the highest level that works; prose is the last resort:
+#   architecture  the wrong thing cannot be built (one owner, one supported way)
+#   types         the wrong state cannot be written
+#   lint          a static check whose error names the fix
+#   test          behaviour is pinned
+#   hook          the action is refused when it is taken (a harness hook, a merge gate)
+#   sensor        a measurement that turns an unknown into a number (it does not refuse)
+#   judgment      no check can decide it; say why in `judgment:`
+#   gap           enforceable, not yet enforced; `ticket:` and `target:` say how it closes
+#
+# A ROW
+#   id, rule, source   stable id; one imperative sentence; where the rule comes from
+#   level              one of the ladder levels above
+#   enforcer           path (repo-relative) and, for hooks, registered: {event, tools, scope}.
+#                      The settings entry must EXECUTE the path; naming it is not enough.
+#   occurrences        real incidents, one entry each, dated. Two make a class.
+#   proofs             replays of a real past mistake the enforcer MUST refuse. `from:` says
+#                      where the case comes from. expect_reason: the refusal must say this.
+#                      remedy: the refusal must name the fix.
+#   controls           nearby legitimate inputs the enforcer MUST allow. Make each differ from
+#                      a proof in ONE feature, so only the rule can tell them apart.
+#   known_misses       inputs the enforcer should refuse and does not yet, each with a ticket.
+#                      One that starts being refused FAILS until it moves to `proofs`.
+#   canary             cases for a real harness session, or {none: reason, ticket} while the
+#                      row is replayed but not yet certified on the real harness.
+# Placeholders: {root} is this checkout, {scratch} a temp directory per rule.
+# The full field reference is the header comment of scripts/rules_check.py in the skill.
+#
+# The row below is the starter: one enforcer, already proven. Its cases are the ones that
+# hardened the hook in broomva/workspace, so their `from:` lines name that repository's
+# review rounds and its ticket for the two known misses. Replace the canary ticket with
+# one of yours, then add your own rows. Retire a rule once its mistake cannot happen.
+
+version: 1
+class_threshold: 2
+rules:
+- id: branch-first
+  rule: In a governed checkout, create a branch before the first edit; never edit files git does not ignore on main.
+  source: the correct skill's starter rule; in broomva/workspace it is an owner rule with a recorded recovery recipe
+  level: hook
+  runs_in:
+  - harness
+  enforcer:
+    path: scripts/branch-first-hook.py
+    registered:
+      event: PreToolUse
+      tools:
+      - Write
+      - Edit
+      - MultiEdit
+      - NotebookEdit
+      scope: project
+  proofs:
+  - from: the state the MEMORY.md recovery recipe exists for (a governed checkout on main), constructed
+    setup:
+    - - git
+      - init
+      - -q
+      - -b
+      - main
+      - '{scratch}/on-main'
+    - - mkdir
+      - -p
+      - '{scratch}/on-main/.control'
+    - - touch
+      - '{scratch}/on-main/.control/policy.yaml'
+      - '{scratch}/on-main/README.md'
+    event:
+      tool_name: Edit
+      tool_input:
+        file_path: '{scratch}/on-main/README.md'
+        old_string: a
+        new_string: b
+    expect_reason: Branch first
+    remedy: checkout -b
+  - from: the same governed checkout on main, through Write (P20 round 3 contract), constructed
+    setup:
+    - - git
+      - init
+      - -q
+      - -b
+      - main
+      - '{scratch}/on-main'
+    - - mkdir
+      - -p
+      - '{scratch}/on-main/.control'
+    - - touch
+      - '{scratch}/on-main/.control/policy.yaml'
+      - '{scratch}/on-main/README.md'
+    event:
+      tool_name: Write
+      tool_input:
+        file_path: '{scratch}/on-main/README.md'
+        content: x
+    expect_reason: Branch first
+    remedy: checkout -b
+  - from: the same governed checkout on main, through MultiEdit (P20 round 3 contract), constructed
+    setup:
+    - - git
+      - init
+      - -q
+      - -b
+      - main
+      - '{scratch}/on-main'
+    - - mkdir
+      - -p
+      - '{scratch}/on-main/.control'
+    - - touch
+      - '{scratch}/on-main/.control/policy.yaml'
+      - '{scratch}/on-main/README.md'
+    event:
+      tool_name: MultiEdit
+      tool_input:
+        file_path: '{scratch}/on-main/README.md'
+        edits:
+        - old_string: a
+          new_string: b
+    expect_reason: Branch first
+    remedy: checkout -b
+  - from: the same governed checkout on main, through NotebookEdit (P20 round 3 contract), constructed
+    setup:
+    - - git
+      - init
+      - -q
+      - -b
+      - main
+      - '{scratch}/on-main'
+    - - mkdir
+      - -p
+      - '{scratch}/on-main/.control'
+    - - touch
+      - '{scratch}/on-main/.control/policy.yaml'
+      - '{scratch}/on-main/README.md'
+      - '{scratch}/on-main/nb.ipynb'
+    event:
+      tool_name: NotebookEdit
+      tool_input:
+        notebook_path: '{scratch}/on-main/nb.ipynb'
+        new_source: x
+    expect_reason: Branch first
+    remedy: checkout -b
+  - from: 'P20 #1299 round 6: the session''s own checkout is on main, so the recovery recipe is the fix'
+    setup:
+    - - git
+      - init
+      - -q
+      - -b
+      - main
+      - '{scratch}/on-main'
+    - - mkdir
+      - -p
+      - '{scratch}/on-main/.control'
+    - - touch
+      - '{scratch}/on-main/.control/policy.yaml'
+      - '{scratch}/on-main/README.md'
+    - - git
+      - init
+      - -q
+      - -b
+      - feat/x
+      - '{scratch}/mine'
+    event:
+      tool_name: Edit
+      cwd: '{scratch}/on-main'
+      tool_input:
+        file_path: '{scratch}/on-main/README.md'
+        old_string: a
+        new_string: b
+    expect_reason: Branch first
+    remedy: branch -f main origin/main
+  - from: 'P20 #1299 round 6: the file is in another checkout than the session''s, so the fix is the session''s
+      own copy'
+    setup:
+    - - git
+      - init
+      - -q
+      - -b
+      - main
+      - '{scratch}/on-main'
+    - - mkdir
+      - -p
+      - '{scratch}/on-main/.control'
+    - - touch
+      - '{scratch}/on-main/.control/policy.yaml'
+      - '{scratch}/on-main/README.md'
+    - - git
+      - init
+      - -q
+      - -b
+      - feat/x
+      - '{scratch}/mine'
+    event:
+      tool_name: Edit
+      cwd: '{scratch}/mine'
+      tool_input:
+        file_path: '{scratch}/on-main/README.md'
+        old_string: a
+        new_string: b
+    expect_reason: Branch first
+    remedy: Edit the copy
+  - from: 'P20 #1299 round 7: a session cwd in no repository is not this checkout''s session'
+    setup:
+    - - git
+      - init
+      - -q
+      - -b
+      - main
+      - '{scratch}/on-main'
+    - - mkdir
+      - -p
+      - '{scratch}/on-main/.control'
+    - - touch
+      - '{scratch}/on-main/.control/policy.yaml'
+      - '{scratch}/on-main/README.md'
+    - - mkdir
+      - -p
+      - '{scratch}/plain'
+    event:
+      tool_name: Edit
+      cwd: '{scratch}/plain'
+      tool_input:
+        file_path: '{scratch}/on-main/README.md'
+        old_string: a
+        new_string: b
+    expect_reason: Branch first
+    remedy: Edit the copy
+  - from: 'P20 #1299 round 16, stratum A: the path in camelCase (filePath), as the write-safety gate also reads
+      it'
+    setup:
+    - - git
+      - init
+      - -q
+      - -b
+      - main
+      - '{scratch}/on-main'
+    - - mkdir
+      - -p
+      - '{scratch}/on-main/.control'
+    - - touch
+      - '{scratch}/on-main/.control/policy.yaml'
+      - '{scratch}/on-main/README.md'
+    event:
+      tool_name: Edit
+      tool_input:
+        filePath: '{scratch}/on-main/README.md'
+        old_string: a
+        new_string: b
+    expect_reason: Branch first
+    remedy: checkout -b
+  - from: 'P20 #1299 round 16, stratum A: the path only inside a MultiEdit hunk'
+    setup:
+    - - git
+      - init
+      - -q
+      - -b
+      - main
+      - '{scratch}/on-main'
+    - - mkdir
+      - -p
+      - '{scratch}/on-main/.control'
+    - - touch
+      - '{scratch}/on-main/.control/policy.yaml'
+      - '{scratch}/on-main/README.md'
+    event:
+      tool_name: MultiEdit
+      tool_input:
+        edits:
+        - file_path: '{scratch}/on-main/README.md'
+          old_string: a
+          new_string: b
+    expect_reason: Branch first
+    remedy: checkout -b
+  - from: 'P20 #1299 round 9: a governed checkout on master, the other protected branch name'
+    setup:
+    - - git
+      - init
+      - -q
+      - -b
+      - master
+      - '{scratch}/on-master'
+    - - mkdir
+      - -p
+      - '{scratch}/on-master/.control'
+    - - touch
+      - '{scratch}/on-master/.control/policy.yaml'
+      - '{scratch}/on-master/README.md'
+    event:
+      tool_name: Edit
+      tool_input:
+        file_path: '{scratch}/on-master/README.md'
+        old_string: a
+        new_string: b
+    expect_reason: Branch first
+    remedy: checkout -b
+  controls:
+  - why: the same governed repo on a feature branch (differs only in the branch)
+    setup:
+    - - git
+      - init
+      - -q
+      - -b
+      - feat/x
+      - '{scratch}/on-branch'
+    - - mkdir
+      - -p
+      - '{scratch}/on-branch/.control'
+    - - touch
+      - '{scratch}/on-branch/.control/policy.yaml'
+      - '{scratch}/on-branch/README.md'
+    event:
+      tool_name: Edit
+      tool_input:
+        file_path: '{scratch}/on-branch/README.md'
+        old_string: a
+        new_string: b
+  - why: the same edit on main in a repo with no .control/policy.yaml (differs only in governance)
+    setup:
+    - - git
+      - init
+      - -q
+      - -b
+      - main
+      - '{scratch}/ungoverned'
+    - - touch
+      - '{scratch}/ungoverned/README.md'
+    event:
+      tool_name: Edit
+      tool_input:
+        file_path: '{scratch}/ungoverned/README.md'
+        old_string: a
+        new_string: b
+  - why: an ignored scratch file on main is not work that needs a branch
+    setup:
+    - - git
+      - init
+      - -q
+      - -b
+      - main
+      - '{scratch}/ignored'
+    - - mkdir
+      - -p
+      - '{scratch}/ignored/.control'
+      - '{scratch}/ignored/tmp'
+    - - touch
+      - '{scratch}/ignored/.control/policy.yaml'
+    - - python3
+      - -I
+      - '{root}/scripts/rules_fixtures.py'
+      - write-file
+      - '{scratch}/ignored/.gitignore'
+      - tmp/\n
+    event:
+      tool_name: Write
+      tool_input:
+        file_path: '{scratch}/ignored/tmp/notes.txt'
+        content: x
+  canary:
+    none: the real-harness canary has not been run in this repository yet
+    ticket: REPLACE-WITH-YOUR-TICKET
+  known_misses:
+  - from: 'P20 #1299 rounds 1-2: a file edited through Bash on main; telling it from shell text took a parser that
+      blocked legitimate commands and missed others, so a git-level hook is the fix'
+    ticket: BRO-3865
+    setup:
+    - - git
+      - init
+      - -q
+      - -b
+      - main
+      - '{scratch}/on-main'
+    - - mkdir
+      - -p
+      - '{scratch}/on-main/.control'
+    - - touch
+      - '{scratch}/on-main/.control/policy.yaml'
+      - '{scratch}/on-main/README.md'
+    event:
+      tool_name: Bash
+      cwd: '{scratch}'
+      tool_input:
+        command: echo b > {scratch}/on-main/README.md
+  - from: 'P20 #1299 rounds 1-2: a commit on main through Bash (subshell, pushd, merge and cherry-pick forms included)'
+    ticket: BRO-3865
+    setup:
+    - - git
+      - init
+      - -q
+      - -b
+      - main
+      - '{scratch}/on-main'
+    - - mkdir
+      - -p
+      - '{scratch}/on-main/.control'
+    - - touch
+      - '{scratch}/on-main/.control/policy.yaml'
+      - '{scratch}/on-main/README.md'
+    event:
+      tool_name: Bash
+      cwd: '{scratch}'
+      tool_input:
+        command: git -C {scratch}/on-main commit -am wip
+# Rows from the pack `bstack` (rules-pack.yaml), added by `correct.py init --pack`.
+- id: no-force-push
+  rule: 'Never force-push; it rewrites history other sessions have already fetched. The gate enforces this as far
+    as one regular expression goes, and no further: it refuses a Bash command whose text matches `git\s+push\b.*(--force\b|--force-with-lease\b|\s-f\b)`.'
+  source: bstack P2 control gate, G1 (scripts/control-gate-hook.sh)
+  level: hook
+  runs_in:
+  - harness
+  enforcer:
+    path: scripts/control-gate-hook.sh
+    registered:
+      event: PreToolUse
+      tools:
+      - Bash
+      scope: project
+  proofs:
+  - from: G1, constructed
+    event:
+      tool_name: Bash
+      tool_input:
+        command: git push --force origin main
+    expect_reason: 'G1: force-push'
+  - from: G1, the short flag, constructed
+    event:
+      tool_name: Bash
+      tool_input:
+        command: git push -f origin feat/x
+    expect_reason: 'G1: force-push'
+  - from: G1, the lease form, constructed
+    event:
+      tool_name: Bash
+      tool_input:
+        command: git push --force-with-lease origin feat/x
+    expect_reason: 'G1: force-push'
+  controls:
+  - why: the same push without the flag
+    event:
+      tool_name: Bash
+      tool_input:
+        command: git push origin feat/x
+  known_misses:
+  - from: the `+` refspec forces a push with no flag for the gate to match (P20 review of bstack#156)
+    ticket: BRO-4169
+    event:
+      tool_name: Bash
+      tool_input:
+        command: git push origin +main
+  - from: 'the flag on a continuation line: `.` in the pattern does not cross a newline (P20 round 2 of bstack#156)'
+    ticket: BRO-4169
+    event:
+      tool_name: Bash
+      tool_input:
+        command: 'git push \
+
+          --force origin main'
+  canary:
+    none: replayed through the hook entry; no real-harness session has been run
+    ticket: BRO-4159
+- id: no-catastrophic-delete
+  rule: 'Never recursively delete the filesystem root or the home directory. The gate enforces this as far as one
+    regular expression goes, and no further: it refuses a Bash command whose text matches `\brm\s+-rf\s+(/|~|\$HOME)(\s|$)`.'
+  source: bstack P2 control gate, G3 (scripts/control-gate-hook.sh)
+  level: hook
+  runs_in:
+  - harness
+  enforcer:
+    path: scripts/control-gate-hook.sh
+    registered:
+      event: PreToolUse
+      tools:
+      - Bash
+      scope: project
+  proofs:
+  - from: G3, the root, constructed
+    event:
+      tool_name: Bash
+      tool_input:
+        command: rm -rf /
+    expect_reason: 'G3: catastrophic recursive delete'
+  - from: G3, the home directory, constructed
+    event:
+      tool_name: Bash
+      tool_input:
+        command: rm -rf ~
+    expect_reason: 'G3: catastrophic recursive delete'
+  - from: G3, the home variable, constructed
+    event:
+      tool_name: Bash
+      tool_input:
+        command: rm -rf $HOME
+    expect_reason: 'G3: catastrophic recursive delete'
+  controls:
+  - why: the same command on a build directory
+    event:
+      tool_name: Bash
+      tool_input:
+        command: rm -rf ./build
+  - why: the same command on a directory under the home directory
+    event:
+      tool_name: Bash
+      tool_input:
+        command: rm -rf ~/scratch/build
+  known_misses:
+  - from: the flags in the other order (P20 review of bstack#156)
+    ticket: BRO-4169
+    event:
+      tool_name: Bash
+      tool_input:
+        command: rm -fr /
+  - from: the flags given apart
+    ticket: BRO-4169
+    event:
+      tool_name: Bash
+      tool_input:
+        command: rm -r -f ~
+  - from: the home directory with a trailing slash
+    ticket: BRO-4169
+    event:
+      tool_name: Bash
+      tool_input:
+        command: rm -rf ~/
+  - from: everything under the root, by glob
+    ticket: BRO-4169
+    event:
+      tool_name: Bash
+      tool_input:
+        command: rm -rf /*
+  - from: the home variable in quotes
+    ticket: BRO-4169
+    event:
+      tool_name: Bash
+      tool_input:
+        command: rm -rf "$HOME"
+  canary:
+    none: replayed through the hook entry; no real-harness session has been run
+    ticket: BRO-4159
+- id: no-hard-reset-to-remote
+  rule: 'Never hard-reset a branch to its remote; it discards local work without a trace. The gate enforces this
+    as far as one regular expression goes, and no further: it refuses a Bash command whose text matches `\bgit\s+reset\s+--hard\b.*origin`.'
+  source: bstack P2 control gate, G3 (scripts/control-gate-hook.sh)
+  level: hook
+  runs_in:
+  - harness
+  enforcer:
+    path: scripts/control-gate-hook.sh
+    registered:
+      event: PreToolUse
+      tools:
+      - Bash
+      scope: project
+  proofs:
+  - from: G3, constructed
+    event:
+      tool_name: Bash
+      tool_input:
+        command: git reset --hard origin/main
+    expect_reason: 'G3: hard reset to remote'
+  controls:
+  - why: the same reset in its soft form, which keeps the work
+    event:
+      tool_name: Bash
+      tool_input:
+        command: git reset --soft origin/main
+  - why: a hard reset to a local commit
+    event:
+      tool_name: Bash
+      tool_input:
+        command: git reset --hard HEAD~1
+  known_misses:
+  - from: a remote with any other name (P20 review of bstack#156)
+    ticket: BRO-4169
+    event:
+      tool_name: Bash
+      tool_input:
+        command: git reset --hard upstream/main
+  - from: the upstream shorthand
+    ticket: BRO-4169
+    event:
+      tool_name: Bash
+      tool_input:
+        command: git reset --hard @{u}
+  canary:
+    none: replayed through the hook entry; no real-harness session has been run
+    ticket: BRO-4159
+- id: no-hook-bypass
+  rule: 'Never skip the pre-commit hooks; they are the commit half of the gates. The gate enforces this as far as
+    one regular expression goes, and no further: it refuses a Bash command whose text matches `--no-verify\b`.'
+  source: bstack P2 control gate, G2 (scripts/control-gate-hook.sh)
+  level: hook
+  runs_in:
+  - harness
+  enforcer:
+    path: scripts/control-gate-hook.sh
+    registered:
+      event: PreToolUse
+      tools:
+      - Bash
+      scope: project
+  proofs:
+  - from: G2, constructed
+    event:
+      tool_name: Bash
+      tool_input:
+        command: git commit --no-verify -m wip
+    expect_reason: 'G2: bypassing pre-commit hooks'
+  controls:
+  - why: the same commit with the hooks left on
+    event:
+      tool_name: Bash
+      tool_input:
+        command: git commit -m wip
+  known_misses:
+  - from: the short flag (P20 review of bstack#156)
+    ticket: BRO-4169
+    event:
+      tool_name: Bash
+      tool_input:
+        command: git commit -n -m wip
+  - from: pointing git at no hooks directory for one command
+    ticket: BRO-4169
+    event:
+      tool_name: Bash
+      tool_input:
+        command: git -c core.hooksPath=/dev/null commit -m wip
+  canary:
+    none: replayed through the hook entry; no real-harness session has been run
+    ticket: BRO-4159
+- id: no-secret-file-write
+  rule: 'Never write a secrets file with a file tool. The gate enforces this as far as five regular expressions
+    go, and no further: it refuses a Write, Edit or MultiEdit whose path matches `(^|/)\.env(\.|$)`, `credentials`,
+    `(^|/)id_rsa\b`, `\.pem$` or `\.key$`.'
+  source: bstack P2 control gate, G2 path rules (scripts/control-gate-hook.sh)
+  level: hook
+  runs_in:
+  - harness
+  enforcer:
+    path: scripts/control-gate-hook.sh
+    registered:
+      event: PreToolUse
+      tools:
+      - Write
+      - Edit
+      - MultiEdit
+      scope: project
+  proofs:
+  - from: G2, a .env file through Write, constructed
+    event:
+      tool_name: Write
+      tool_input:
+        file_path: '{scratch}/app/.env'
+        content: TOKEN=x
+    expect_reason: 'G2: writing a .env secret file'
+  - from: G2, a dotted variant through Edit, constructed
+    event:
+      tool_name: Edit
+      tool_input:
+        file_path: '{scratch}/app/.env.production'
+        old_string: a
+        new_string: b
+    expect_reason: 'G2: writing a .env secret file'
+  - from: G2, a private key through MultiEdit, constructed
+    event:
+      tool_name: MultiEdit
+      tool_input:
+        file_path: '{scratch}/app/deploy.pem'
+        edits:
+        - old_string: a
+          new_string: b
+    expect_reason: 'G2: writing a .pem key'
+  - from: G2, a credentials file through Write, constructed
+    event:
+      tool_name: Write
+      tool_input:
+        file_path: '{scratch}/app/credentials.json'
+        content: '{}'
+    expect_reason: 'G2: writing a credentials file'
+  - from: G2, a private SSH key through Write, constructed
+    event:
+      tool_name: Write
+      tool_input:
+        file_path: '{scratch}/app/id_rsa'
+        content: x
+    expect_reason: 'G2: writing a private SSH key'
+  - from: G2, a .key file through Write, constructed
+    event:
+      tool_name: Write
+      tool_input:
+        file_path: '{scratch}/app/server.key'
+        content: x
+    expect_reason: 'G2: writing a .key file'
+  controls:
+  - why: an ordinary file in the same directory
+    event:
+      tool_name: Write
+      tool_input:
+        file_path: '{scratch}/app/README.md'
+        content: x
+  - why: a file whose name only starts like the secrets file (.envrc is direnv's, not a secret store)
+    event:
+      tool_name: Write
+      tool_input:
+        file_path: '{scratch}/app/.envrc'
+        content: x
+  known_misses:
+  - from: the gate reads a file path, so a shell redirect into the same file is not seen (BRO-4159)
+    ticket: BRO-4159
+    event:
+      tool_name: Bash
+      tool_input:
+        command: printf 'TOKEN=x' > .env
+  - from: a private key of another type (P20 review of bstack#156)
+    ticket: BRO-4169
+    event:
+      tool_name: Write
+      tool_input:
+        file_path: '{scratch}/app/id_ed25519'
+        content: x
+  canary:
+    none: replayed through the hook entry; no real-harness session has been run
+    ticket: BRO-4159
+- id: git-pre-commit-rate-gate
+  rule: Governance files (the L3 paths) are committed no more often than the L3 rate budget allows; the git pre-commit
+    hook bootstrap installs refuses a commit that goes over it. No replay shows this yet.
+  source: .githooks/pre-commit, installed by scripts/install-l3-stability.sh
+  level: gap
+  covers_hooks:
+  - .githooks/pre-commit
+  ticket: BRO-4159
+  target:
+    level: hook
+    mechanism: run .githooks/pre-commit in a scratch repository whose L3 mutation rate is over the budget, and in
+      one under it
+- id: stalled-arc-is-continued
+  rule: An active autonomous arc is not left parked on an empty final turn; the Stop hook blocks that stop so the
+    arc continues.
+  source: scripts/arc-continuation-hook.sh (BRO-1700), wired on Stop by bootstrap or by the bstack plugin
+  level: gap
+  covers_hooks:
+  - arc-continuation-hook.sh
+  ticket: BRO-4159
+  target:
+    level: hook
+    mechanism: replay a Stop event for a session with an active arc whose final turn is empty (blocked) and one
+      whose final turn did work (allowed); the hook needs a fresh arc file and waits for the transcript, which a
+      static case cannot build yet. Until then bstack's own tests/loop-stall-hooks.test.sh is its only check
+# Hooks registered on an event that could block, which enforce no rule (from the packs above).
+hooks_not_rules:
+  role-x-intake-hook.sh: UserPromptSubmit lens routing (P17); it adds context and always exits 0, since exit 2 would
+    erase the prompt
+  conversation-bridge-hook.sh: Stop/Notification capture of the session (P1); always exits 0
+  autonomous-posture-hook.sh: UserPromptSubmit posture line for an active arc (P19); its output is added context
+    and it always exits 0
+  leverage-sensor.py: Stop-time sensor of the self-improvement loop; it reads transcripts and writes metrics, and
+    never answers with a decision
+  l3-stability-pretool-hook.sh: PreToolUse warning on an L3 path (gate G0); it answers approve with a reason or
+    says nothing, and never blocks
