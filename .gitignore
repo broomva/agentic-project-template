@@ -1,0 +1,4 @@
+
+# bstack RCS control-loop machine-local telemetry (not committed)
+.control/audit/*.jsonl
+scripts/__pycache__/
