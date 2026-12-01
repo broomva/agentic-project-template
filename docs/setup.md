@@ -8,7 +8,9 @@ export PATH="$PWD/bstack/bin:$PATH"
 bstack skills install
 ```
 
-From the project checkout, create a work branch and run the checks.
+From the project checkout, run `bash scripts/setup-project.sh` if your release includes it. This installs the companion skills, replays the registry, and activates the Git hook. If you already have a hook manager, follow the message to chain the project hook.
+
+To verify setup manually, create a work branch and run the checks.
 
 ```sh
 git switch -c work/first-change
