@@ -1,6 +1,6 @@
 # Setup and verification
 
-Clone the public bstack repository to a permanent directory and add its `bin` directory to the PATH your agent uses. Install the companion skills in your own account. The registry runner requires Python and PyYAML.
+Clone the public bstack repository to a permanent directory and add its `bin` directory to the PATH your agent uses. Install the companion skills in your own account. Skill installation requires Node.js and npx. The registry runner requires Python and PyYAML.
 
 ```sh
 python3 -m venv "$HOME/.venvs/bstack"
