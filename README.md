@@ -5,3 +5,9 @@ Start a project with repository-scoped agent hooks, a control policy, and a rule
 Choose **Use this template** on GitHub, clone the new repository, and create a work branch before editing. Follow the setup guide to install the hook dependencies and replay the rules on your machine.
 
 [Setup and verification](docs/setup.md)
+
+## What comes with a clone
+
+Git carries the agent instructions in `AGENTS.md` and `CLAUDE.md`, the project hook scripts and their Claude Code registrations, the Git pre-commit hook, and the policy and rule registry in `.control/`. Companion skills install in your user account. Add bstack to your agent’s PATH and install Python with PyYAML as described in the setup guide.
+
+On releases that include `scripts/setup-project.sh`, run `bash scripts/setup-project.sh` from your clone. It installs the companion skills, replays the control gate proofs, and activates the Git hook. If you already use a Git hook manager, setup preserves it and identifies the hook to chain. For earlier releases, follow the setup guide.
