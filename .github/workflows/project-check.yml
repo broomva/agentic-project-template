@@ -16,7 +16,7 @@ jobs:
       - name: Install pinned project tools
         run: |
           set -eu
-          git clone --depth 1 --branch v0.56.0 https://github.com/broomva/bstack.git "$RUNNER_TEMP/bstack"
+          git clone --depth 1 --branch v0.56.1 https://github.com/broomva/bstack.git "$RUNNER_TEMP/bstack"
           git init -q "$RUNNER_TEMP/skills"
           git -C "$RUNNER_TEMP/skills" fetch -q --depth 1 https://github.com/broomva/skills.git 42b690f64f310de708d1878926951381c5893a82
           git -C "$RUNNER_TEMP/skills" checkout -q --detach FETCH_HEAD
