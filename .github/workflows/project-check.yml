@@ -7,16 +7,16 @@ jobs:
     if: github.event.repository.private == false || vars.PROJECT_CHECK_RUNNER != ''
     runs-on: ${{ vars.PROJECT_CHECK_RUNNER || 'ubuntu-latest' }}
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
         with:
           persist-credentials: false
-      - uses: actions/setup-python@v5
+      - uses: actions/setup-python@v7
         with:
           python-version: '3.12'
       - name: Install pinned project tools
         run: |
           set -eu
-          git clone --depth 1 --branch v0.59.0 https://github.com/broomva/bstack.git "$RUNNER_TEMP/bstack"
+          git clone --depth 1 --branch v0.60.0 https://github.com/broomva/bstack.git "$RUNNER_TEMP/bstack"
           git init -q "$RUNNER_TEMP/skills"
           git -C "$RUNNER_TEMP/skills" fetch -q --depth 1 https://github.com/broomva/skills.git 463bfba317163aca3016184079aa7c75df35b2bf
           git -C "$RUNNER_TEMP/skills" checkout -q --detach FETCH_HEAD
